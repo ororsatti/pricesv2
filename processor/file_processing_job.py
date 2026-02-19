@@ -46,7 +46,9 @@ def parse_price_file(file_path: Path) -> Generator[list[PriceItem]]:
         for item in items_container.iter("Item") or items_container.iter("Product"):
             price_item = PriceItem.from_xml(item)
             if not price_item:
-                logger.warning(f"skipping item: {item.get('ItemCode')}")
+                logger.warning(
+                    f"skipping item: {item.get('ItemCode')}, file: {file_path}"
+                )
                 continue
 
             chunk.append(price_item)

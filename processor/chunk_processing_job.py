@@ -7,8 +7,8 @@ from price_item import PriceItem
 import price_item
 from repository.db import db_pool
 from repository.chain import insert_chain
-from repository.product import insert_product
-from repository.product_price import insert_product_price
+from repository.product import insert_product, insert_product_many
+from repository.product_price import insert_product_price, insert_product_price_many
 from repository.store import insert_store
 
 
@@ -49,12 +49,10 @@ def chunk_processing_job(ch: BlockingChannel, method, properties, body: bytes) -
     with db_pool.connection() as conn:
         insert_chain(conn, chain_id=chain_id)
         insert_store(conn, store_id=store_id, chain_id=chain_id)
-
-        for item in price_items:
-            insert_product(conn, item_price=item)
-            insert_product_price(
-                conn, store_id=store_id, chain_id=chain_id, item_price=item
-            )
+        insert_product_many(conn, items=price_items)
+        insert_product_price_many(
+            conn, store_id=store_id, chain_id=chain_id, items=price_items
+        )
 
         conn.commit()
     return ch.basic_ack(delivery_tag=method.delivery_tag)

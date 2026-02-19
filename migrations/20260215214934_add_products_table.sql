@@ -18,6 +18,7 @@ CREATE TRIGGER update_products_updated_at
     ON products
     FOR EACH ROW
     EXECUTE PROCEDURE update_updated_at();
+
 -- +goose StatementEnd
 
 -- +goose Down

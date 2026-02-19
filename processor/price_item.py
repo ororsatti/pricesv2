@@ -1,10 +1,10 @@
 from enum import IntEnum
-from typing import Any
+from pathlib import Path
+from typing import Any, TypedDict
 from xml.etree.ElementTree import Element
 from dateutil.parser import parse as date_parse
 from dataclasses import dataclass, asdict
-
-NormalizationTable = dict[str, list[str]]
+import xml.etree.ElementTree as ET
 
 
 class ItemPriceStatus(IntEnum):
@@ -13,34 +13,55 @@ class ItemPriceStatus(IntEnum):
     NEWLY_ADDED = 2
 
 
-PRICE_ITEM_FIELDS = {
-    "price_update_date": ["PriceUpdateDate", "PriceUpdateTime"],
-    "item_code": ["ItemCode"],
-    "item_type": ["ItemType"],
-    "item_name": ["ItemName", "ItemNm"],
-    "manufacturer_name": ["ManufacturerName", "ManufactureName"],
-    "manufacturer_country": ["ManufactureCountry"],
-    "manufacturer_item_description": [
-        "ManufacturerItemDescription",
-        "ManufactureItemDescription",
-    ],
-    "unit_quantity": ["UnitQty"],
-    "quantity": ["Quantity"],
-    "unit_of_measure": ["UnitOfMeasure"],
-    "is_weighted": ["bIsWeighted", "blsWeighted", "BisWeighted"],
-    "quantity_in_package": ["QtyInPackage"],
-    "item_price": ["ItemPrice"],
-    "unit_of_measure_price": ["UnitOfMeasurePrice"],
-    "allow_discount": ["AllowDiscount"],
-    "item_status": ["ItemStatus"],
+class FieldDetail(TypedDict):
+    variants: list[str]
+    required: bool
+
+
+NormalizationTable = dict[str, FieldDetail]
+
+PRICE_ITEM_FIELDS: dict[str, FieldDetail] = {
+    "price_update_date": {
+        "variants": ["PriceUpdateDate", "PriceUpdateTime"],
+        "required": True,
+    },
+    "item_code": {"variants": ["ItemCode"], "required": True},
+    "item_type": {"variants": ["ItemType"], "required": True},
+    "item_name": {"variants": ["ItemName", "ItemNm"], "required": True},
+    "item_status": {"variants": ["ItemStatus"], "required": True},
+    "item_price": {"variants": ["ItemPrice"], "required": True},
+    "manufacturer_name": {
+        "variants": ["ManufacturerName", "ManufactureName"],
+        "required": False,
+    },
+    "allow_discount": {"variants": ["AllowDiscount"], "required": False},
+    "manufacturer_country": {"variants": ["ManufactureCountry"], "required": False},
+    "manufacturer_item_description": {
+        "variants": [
+            "ManufacturerItemDescription",
+            "ManufactureItemDescription",
+        ],
+        "required": False,
+    },
+    "unit_quantity": {"variants": ["UnitQty"], "required": False},
+    "quantity": {"variants": ["Quantity"], "required": False},
+    "unit_of_measure": {"variants": ["UnitOfMeasure"], "required": False},
+    "is_weighted": {
+        "variants": ["bIsWeighted", "blsWeighted", "BisWeighted"],
+        "required": False,
+    },
+    "quantity_in_package": {"variants": ["QtyInPackage"], "required": False},
+    "unit_of_measure_price": {"variants": ["UnitOfMeasurePrice"], "required": False},
 }
 
 FIELD_DEFAULTS = {
     "manufacturer_name": "לא ידוע",
     "is_weighted": "0",
     "unit_of_measure": "unit",
+    "unit_quantity": "unit",
+    "quantity": "1",
+    "allow_discount": "0",
 }
-
 
 UNITS_TABLE = {
     "kg": ["קילוגרם", "קג", "ק״ג", "kilogram"],
@@ -83,7 +104,8 @@ def get_raw_item_from_xml(
     raw = {}
 
     for field in PRICE_ITEM_FIELDS:
-        options = PRICE_ITEM_FIELDS[field]
+        is_required = PRICE_ITEM_FIELDS[field]["required"]
+        options = PRICE_ITEM_FIELDS[field]["variants"]
 
         for option in options:
             value = xmlItem.findtext(option)
@@ -94,7 +116,7 @@ def get_raw_item_from_xml(
             break
 
         if raw.get(field) is None:
-            if field in FIELD_DEFAULTS:
+            if field in FIELD_DEFAULTS and not is_required:
                 raw[field] = FIELD_DEFAULTS[field]
             else:
                 return None
