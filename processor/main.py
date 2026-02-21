@@ -39,6 +39,7 @@ def start_scraping_task(date: datetime):
     #         dump_folder_name=str(dump_path),
     #         files_types=[FileTypesFilters.PRICE_FILE.name],
     #         when_date=date,
+    #         suppress_exception=True,
     #         enabled_scrapers=enabled_scrapers,
     #     )
     #     scraping_task.start()
