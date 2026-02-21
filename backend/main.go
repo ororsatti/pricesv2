@@ -87,10 +87,16 @@ func main() {
 			return
 		}
 
-		resp, err := json.Marshal(PaginationResponse[repository.Product]{
-			Items:   products[0:limit],
-			HasMore: len(products)-limit > 0,
-		})
+		paginationResponse := PaginationResponse[repository.Product]{}
+
+		if len(products) < limit {
+			paginationResponse.Items = products[0:]
+		} else {
+			paginationResponse.Items = products[0:limit]
+			paginationResponse.HasMore = len(products) > limit
+		}
+
+		resp, err := json.Marshal(paginationResponse)
 		if err != nil {
 			log.Printf("Failed to parse products", err)
 			http.Error(w, "Failed to parse products", http.StatusInternalServerError)
