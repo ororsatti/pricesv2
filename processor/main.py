@@ -34,18 +34,18 @@ logger = logging.getLogger(__name__)
 def start_scraping_task(date: datetime):
     dump_path = Path("./dumps")
 
-    # try:
-    #     scraping_task = ScarpingTask(
-    #         dump_folder_name=str(dump_path),
-    #         files_types=[FileTypesFilters.PRICE_FILE.name],
-    #         when_date=date,
-    #         suppress_exception=True,
-    #         enabled_scrapers=enabled_scrapers,
-    #     )
-    #     scraping_task.start()
-    #
-    # except BaseException as e:
-    #     logger.error(f"Scraping failed: {e}")
+    try:
+        scraping_task = ScarpingTask(
+            dump_folder_name=str(dump_path),
+            files_types=[FileTypesFilters.PRICE_FILE.name],
+            when_date=date,
+            suppress_exception=True,
+            enabled_scrapers=enabled_scrapers,
+        )
+        scraping_task.start()
+
+    except BaseException as e:
+        logger.error(f"Scraping failed: {e}")
 
     if dump_path.exists():
         folders = [f for f in dump_path.iterdir() if f.is_dir()]

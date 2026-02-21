@@ -89,24 +89,22 @@ def file_processing_job(ch: BlockingChannel, method, properties, body: bytes) ->
 
     if not file_path.exists():
         logger.error(f"File {file_path} does not exist")
+        return ch.basic_nack(delivery_tag=method.delivery_tag)
+
+    if os.path.getsize(file_path) == 0:
+        logger.error(f"File {file_path} is empty")
+        return ch.basic_nack(delivery_tag=method.delivery_tag)
+
+    tvalues = get_header_info(file_path)
+    if not tvalues:
+        logger.error(f"Can not extract haeder values from {file_path}")
         return ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
 
-    try:
-        tvalues = get_header_info(file_path)
-        if not tvalues:
-            logger.error(f"Can not extract haeder values from {file_path}")
-            return ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+    chain_id, store_id = tvalues
 
-        chain_id, store_id = tvalues
+    for chunk in parse_price_file(file_path):
+        publish_chunk(ch, chain_id, store_id, chunk)
+        logger.debug(f"Published chunk of {len(chunk)} rows for {chain_id}-{store_id}")
 
-        for chunk in parse_price_file(file_path):
-            publish_chunk(ch, chain_id, store_id, chunk)
-            logger.debug(
-                f"Published chunk of {len(chunk)} rows for {chain_id}-{store_id}"
-            )
-
-        os.unlink(file_path)
-        return ch.basic_ack(delivery_tag=method.delivery_tag)
-    except Exception as e:
-        logger.error(f"Failed to process file: {file_path}", {e})
-        return ch.basic_nack(delivery_tag=method.delivery_tag, requeue=True)
+    os.unlink(file_path)
+    return ch.basic_ack(delivery_tag=method.delivery_tag)
