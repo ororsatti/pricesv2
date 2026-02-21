@@ -89,11 +89,11 @@ def file_processing_job(ch: BlockingChannel, method, properties, body: bytes) ->
 
     if not file_path.exists():
         logger.error(f"File {file_path} does not exist")
-        return ch.basic_nack(delivery_tag=method.delivery_tag)
+        return ch.basic_ack(delivery_tag=method.delivery_tag)
 
     if os.path.getsize(file_path) == 0:
         logger.error(f"File {file_path} is empty")
-        return ch.basic_nack(delivery_tag=method.delivery_tag)
+        return ch.basic_ack(delivery_tag=method.delivery_tag)
 
     tvalues = get_header_info(file_path)
     if not tvalues:
