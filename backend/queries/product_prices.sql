@@ -1,26 +1,34 @@
 -- name: GetProductPrice :many
 WITH gap_filled_data AS (
-    SELECT 
-        time_bucket_gapfill('1 hour', price_updated_at) AS raw_bucket,
-        store_id,
-        locf(avg(price)) AS raw_price,
-        locf(avg(price_per_unit)) AS raw_price_per_unit
-    FROM product_prices
-    WHERE product_id = @product_id 
-        AND price_updated_at >= @start_date 
-        AND price_updated_at < @end_date
-        AND store_id = @store_id
-    GROUP BY raw_bucket, store_id
+    SELECT
+        locf(
+            avg(pp.price),
+            (
+                SELECT price
+                FROM product_prices AS inner_pp
+                WHERE inner_pp.product_id = @product_id
+                  AND inner_pp.price_updated_at < @start_date
+                ORDER BY inner_pp.price_updated_at DESC
+                LIMIT 1
+            )
+        ) AS price,
+        pp.product_id,
+        pp.store_id,
+        pp.chain_id,
+        time_bucket_gapfill('1 DAY', pp.price_updated_at) AS raw_bucket
+    FROM product_prices pp
+    WHERE pp.product_id = @product_id
+      AND pp.price_updated_at >= @start_date
+      AND pp.price_updated_at < @end_date
+    GROUP BY
+        raw_bucket,
+        pp.store_id,
+        pp.chain_id,
+        pp.product_id
 )
-SELECT 
-    g.raw_bucket::TIMESTAMPTZ AS bucket,
-    g.store_id,
-    g.raw_price::NUMERIC(10,2) AS price,
-    g.raw_price_per_unit::NUMERIC(10,2) AS price_per_unit,
-    p.name,
-    p.id
-FROM gap_filled_data g
-CROSS JOIN products p 
-WHERE p.id = @product_id
-    AND g.raw_price IS NOT NULL
-ORDER BY bucket ASC;
+SELECT
+    gap_filled_data.*,
+    p.name
+FROM gap_filled_data
+JOIN products p
+    ON p.id = gap_filled_data.product_id;

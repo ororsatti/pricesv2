@@ -71,13 +71,37 @@ func main() {
 		log.Fatalf("Failed to connect to db: ", err)
 	}
 
-	repo := repository.New(connection)
+	queries := repository.New(connection)
 
-	http.HandleFunc("GET /api/v1/products", func(w http.ResponseWriter, r *http.Request) {
+	http.HandleFunc("GET /api/v1/product/{id}/price/", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+
+		prices, err := queries.GetProductPrice(r.Context(), repository.GetProductPriceParams{
+			ProductID: id,
+			StartDate: time.Now().AddDate(0, 0, -7),
+			EndDate:   time.Now(),
+		})
+		if err != nil {
+			log.Printf("Failed to get prices for %s: %v", id, err)
+			http.Error(w, fmt.Sprintf("Failed to get prices for %s:", id), http.StatusInternalServerError)
+			return
+		}
+
+		data, err := json.Marshal(prices)
+		if err != nil {
+			log.Printf("Failed to parse prices for %s: %v", id, err)
+			http.Error(w, fmt.Sprintf("Failed to parse prices for %s:", id), http.StatusInternalServerError)
+			return
+		}
+
+		w.Write(data)
+	})
+
+	http.HandleFunc("GET /api/v1/products/", func(w http.ResponseWriter, r *http.Request) {
 		limit := parseIntQueryParam(r, "limit", 50)
 		page := parseIntQueryParam(r, "page", 0)
 
-		products, err := repo.GetProducts(r.Context(), repository.GetProductsParams{
+		products, err := queries.GetProducts(r.Context(), repository.GetProductsParams{
 			LimitVal:  int32(limit) + 1,
 			OffsetVal: int32(limit) * int32(page),
 		})
@@ -104,10 +128,9 @@ func main() {
 		}
 
 		w.Write(resp)
-
 	})
 
-	http.HandleFunc("GET /api/v1/healthcheck", func(w http.ResponseWriter, r *http.Request) {
+	http.HandleFunc("GET /api/v1/healthcheck/", func(w http.ResponseWriter, r *http.Request) {
 		resp, err := json.Marshal(struct {
 			Ok        bool      `json:"ok"`
 			Timestamp time.Time `json:"timestamp"`

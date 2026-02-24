@@ -15,14 +15,12 @@ from utils import (
     CHUNKED_PROCESSING_QUEUE,
     FILE_PROCESSING_QUEUE,
     connect_to_rabbitmq,
-    connection,
 )
 from il_supermarket_scarper import FileTypesFilters, ScarpingTask, ScraperFactory
 import psycopg
 
 
-channel = connect_to_rabbitmq()
-
+dump_path = Path("./dumps")
 parser = argparse.ArgumentParser(description="start scraping task")
 parser.add_argument(
     "--date", "-d", type=str, help="date to parse from in ISO format", default="latest"
@@ -32,8 +30,6 @@ logger = logging.getLogger(__name__)
 
 
 def start_scraping_task(date: datetime):
-    dump_path = Path("./dumps")
-
     try:
         scraping_task = ScarpingTask(
             dump_folder_name=str(dump_path),
@@ -47,33 +43,9 @@ def start_scraping_task(date: datetime):
     except BaseException as e:
         logger.error(f"Scraping failed: {e}")
 
-    if dump_path.exists():
-        folders = [f for f in dump_path.iterdir() if f.is_dir()]
-
-        for folder in folders:
-            xml_files = [
-                f for f in folder.iterdir() if f.is_file() and f.suffix == ".xml"
-            ]
-
-            for file_path in xml_files:
-                print(f"publishing {file_path}")
-                channel.basic_publish(
-                    exchange="",
-                    routing_key=FILE_PROCESSING_QUEUE,
-                    body=str(file_path.resolve()),
-                )
-
 
 def main():
     args = parser.parse_args()
-
-    channel.basic_consume(
-        queue=FILE_PROCESSING_QUEUE, on_message_callback=file_processing_job
-    )
-
-    channel.basic_consume(
-        queue=CHUNKED_PROCESSING_QUEUE, on_message_callback=chunk_processing_job
-    )
 
     if args.date == "latest" or not args.date:
         start_scraping_task(datetime.today())
@@ -83,13 +55,36 @@ def main():
             start_scraping_task(date=current_date)
             current_date += timedelta(days=1)
 
+    channel = connect_to_rabbitmq()
+
+    folders = [f for f in dump_path.iterdir() if f.is_dir()]
+
+    for folder in folders:
+        xml_files = [f for f in folder.iterdir() if f.is_file() and f.suffix == ".xml"]
+
+        for file_path in xml_files:
+            print(f"publishing {file_path}")
+            channel.basic_publish(
+                exchange="",
+                routing_key=FILE_PROCESSING_QUEUE,
+                body=str(file_path.resolve()),
+            )
+
+    channel.basic_consume(
+        queue=FILE_PROCESSING_QUEUE, on_message_callback=file_processing_job
+    )
+
+    channel.basic_consume(
+        queue=CHUNKED_PROCESSING_QUEUE, on_message_callback=chunk_processing_job
+    )
+
     try:
         channel.start_consuming()
     except KeyboardInterrupt:
         logger.warning("Stopping...")
         channel.stop_consuming()
     finally:
-        connection.close()
+        channel.close()
 
 
 if __name__ == "__main__":

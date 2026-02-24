@@ -13,6 +13,9 @@ from utils import CHUNKED_PROCESSING_QUEUE
 
 CHUNK_SIZE = 500
 
+# below that number you dont have enough chars to parse the xml file
+MIN_CHARS_PARSABLE_FILE = 20
+
 logger = logging.getLogger(__name__)
 
 
@@ -91,7 +94,8 @@ def file_processing_job(ch: BlockingChannel, method, properties, body: bytes) ->
         logger.error(f"File {file_path} does not exist")
         return ch.basic_ack(delivery_tag=method.delivery_tag)
 
-    if os.path.getsize(file_path) == 0:
+    if os.path.getsize(file_path) <= MIN_CHARS_PARSABLE_FILE:
+        os.unlink(file_path)
         logger.error(f"File {file_path} is empty")
         return ch.basic_ack(delivery_tag=method.delivery_tag)
 
