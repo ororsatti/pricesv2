@@ -2,33 +2,30 @@ import { useCallback, useState } from 'react'
 import { LoadingState } from '../types/LoadingState'
 import type { Nullable } from '../types/types'
 
-type AsyncAction<T = any> = {
-    run(...args: any[]): Promise<T>
-    data: T
+type AsyncAction<T, A extends any[]> = {
+    execute(...args: A): Promise<void>
+    data: Nullable<T>
     loadingState: LoadingState
-    error: unknown
+    error: Nullable<unknown>
 }
 
-export const useAsyncAction = <T = any,>(
-    action: (...args: any[]) => Promise<T>
-): AsyncAction<T> => {
+export const useAsyncAction = <T, A extends any[]>(
+    action: (...args: A) => Promise<T>
+): AsyncAction<T, A> => {
     const [loadingState, setLoadingState] = useState<LoadingState>(
         LoadingState.Initial
     )
     const [error, setError] = useState<Nullable<unknown>>(null)
     const [data, setData] = useState<Nullable<T>>(null)
 
-    const run = useCallback(
-        async (...args: any[]) => {
-            setLoadingState(LoadingState.Initial)
+    const execute = useCallback(
+        async (...args: A) => {
             setError(null)
 
             try {
                 setLoadingState(LoadingState.Loading)
-
                 const response = await action(...args)
                 setData(response)
-
                 setLoadingState(LoadingState.Done)
             } catch (e: unknown) {
                 setError(e)
@@ -38,5 +35,5 @@ export const useAsyncAction = <T = any,>(
         [action]
     )
 
-    return { run, data, error, loadingState }
+    return { execute, data, error, loadingState }
 }

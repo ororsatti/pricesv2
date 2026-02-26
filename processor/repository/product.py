@@ -1,5 +1,8 @@
+from dataclasses import dataclass
 from psycopg import Connection
+from psycopg.rows import TupleRow
 from price_item import PriceItem
+from product import Product
 
 
 def insert_product(conn: Connection, item_price: PriceItem):
@@ -33,3 +36,17 @@ def insert_product_many(conn: Connection, items: list[PriceItem]):
                 for item_price in items
             ],
         )
+
+
+def paginate_products(conn: Connection, limit: int, page: int):
+    with conn.cursor() as cursor:
+        start_at = page * limit
+
+        cursor.execute(
+            "SELECT * FROM products ORDER BY name LIMIT %s OFFSET %s",
+            (limit + 1, start_at),
+        )
+
+        products = [Product.from_db_row(row) for row in cursor.fetchall()]
+
+        return (products[:limit], len(products) > limit)

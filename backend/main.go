@@ -63,6 +63,14 @@ func parseIntQueryParam(r *http.Request, paramName string, defaultValue int) int
 	return val
 }
 
+func parseStringQueryParam(r *http.Request, paramName string, defaultValue string) string {
+	if len(r.URL.Query()[paramName]) == 0 {
+		return defaultValue
+	}
+
+	return r.URL.Query()[paramName][0]
+}
+
 func main() {
 	godotenv.Load("../.env")
 
@@ -73,7 +81,9 @@ func main() {
 
 	queries := repository.New(connection)
 
-	http.HandleFunc("GET /api/v1/product/{id}/price/", func(w http.ResponseWriter, r *http.Request) {
+	routes := http.NewServeMux()
+
+	routes.HandleFunc("GET /api/v1/product/{id}/price/", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 
 		prices, err := queries.GetProductPrice(r.Context(), repository.GetProductPriceParams{
@@ -97,7 +107,30 @@ func main() {
 		w.Write(data)
 	})
 
-	http.HandleFunc("GET /api/v1/products/", func(w http.ResponseWriter, r *http.Request) {
+	routes.HandleFunc("GET /api/v1/search/", func(w http.ResponseWriter, r *http.Request) {
+		page := parseIntQueryParam(r, "page", 0)
+		query := parseStringQueryParam(r, "query", "")
+
+		searcher := NewSearcher()
+
+		products, err := searcher.SearchProducts(r.Context(), query, page)
+		if err != nil {
+			log.Printf("Failed to get products", err)
+			http.Error(w, "Failed to get products", http.StatusInternalServerError)
+			return
+		}
+
+		resp, err := json.Marshal(products)
+		if err != nil {
+			log.Printf("Failed to parse products", err)
+			http.Error(w, "Failed to parse products", http.StatusInternalServerError)
+			return
+		}
+
+		w.Write(resp)
+	})
+
+	routes.HandleFunc("GET /api/v1/products/", func(w http.ResponseWriter, r *http.Request) {
 		limit := parseIntQueryParam(r, "limit", 50)
 		page := parseIntQueryParam(r, "page", 0)
 
@@ -130,7 +163,7 @@ func main() {
 		w.Write(resp)
 	})
 
-	http.HandleFunc("GET /api/v1/healthcheck/", func(w http.ResponseWriter, r *http.Request) {
+	routes.HandleFunc("GET /api/v1/healthcheck/", func(w http.ResponseWriter, r *http.Request) {
 		resp, err := json.Marshal(struct {
 			Ok        bool      `json:"ok"`
 			Timestamp time.Time `json:"timestamp"`
@@ -147,5 +180,44 @@ func main() {
 		w.Write(resp)
 	})
 
-	http.ListenAndServe(":8080", nil)
+	middleware := CreateStack(Cors, Log)
+	server := &http.Server{
+		Addr:    ":8080",
+		Handler: middleware(routes),
+	}
+	server.ListenAndServe()
+}
+
+type Middleware func(next http.Handler) http.Handler
+
+func CreateStack(xs ...Middleware) Middleware {
+	return func(next http.Handler) http.Handler {
+		for i := len(xs) - 1; i >= 0; i-- {
+			x := xs[i]
+			next = x(next)
+		}
+
+		return next
+	}
+}
+
+func Log(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(writer http.ResponseWriter, req *http.Request) {
+		startTime := time.Now()
+
+		next.ServeHTTP(writer, req)
+
+		elapsedTime := time.Since(startTime)
+		log.Printf("[%s] [%s] [%s]\n", req.Method, req.URL.Path, elapsedTime)
+	})
+}
+
+func Cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+
+		next.ServeHTTP(w, r)
+	})
 }

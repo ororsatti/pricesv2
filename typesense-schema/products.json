@@ -1,0 +1,22 @@
+{
+  "name": "products",
+  "fields": [
+    {
+      "name": "name",
+      "type": "string",
+      "locale": "he",
+      "sort": true
+    },
+    {
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "name": "manufacturer_name",
+      "type": "string",
+      "optional": true,
+      "facet": true,
+      "locale": "he"
+    }
+  ]
+}
