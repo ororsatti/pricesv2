@@ -6,7 +6,7 @@ type AsyncAction<T, A extends any[]> = {
     execute(...args: A): Promise<void>
     data: Nullable<T>
     loadingState: LoadingState
-    error: Nullable<unknown>
+    error: Nullable<Error>
 }
 
 export const useAsyncAction = <T, A extends any[]>(
@@ -15,7 +15,7 @@ export const useAsyncAction = <T, A extends any[]>(
     const [loadingState, setLoadingState] = useState<LoadingState>(
         LoadingState.Initial
     )
-    const [error, setError] = useState<Nullable<unknown>>(null)
+    const [error, setError] = useState<Nullable<Error>>(null)
     const [data, setData] = useState<Nullable<T>>(null)
 
     const execute = useCallback(
@@ -28,7 +28,7 @@ export const useAsyncAction = <T, A extends any[]>(
                 setData(response)
                 setLoadingState(LoadingState.Done)
             } catch (e: unknown) {
-                setError(e)
+                setError(e as Error)
                 setLoadingState(LoadingState.Error)
             }
         },

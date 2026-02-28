@@ -1,6 +1,6 @@
 import type { HTMLProps } from 'react'
 
-type InputProps = {
+export type InputProps = {
     value: string
     setValue(v: string): void
 } & HTMLProps<HTMLInputElement>

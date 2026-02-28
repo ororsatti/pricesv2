@@ -6,3 +6,7 @@ export const LoadingState = {
 } as const
 
 export type LoadingState = (typeof LoadingState)[keyof typeof LoadingState]
+
+export const isLoading = (loadingState: LoadingState): boolean =>
+    loadingState === LoadingState.Loading ||
+    loadingState === LoadingState.Initial
