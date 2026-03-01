@@ -46,7 +46,6 @@ export const PriceGraph = ({ productId }: PriceGraphProps) => {
                 <YAxis />
                 {extractChainIds(data.graph).map((chainId) => (
                     <Line
-                        isAnimationActive={true}
                         dataKey={chainId}
                         name={CHAIN_NAMES[chainId]}
                         stroke={stringToColour(chainId)}
