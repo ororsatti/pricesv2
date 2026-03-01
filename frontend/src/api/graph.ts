@@ -1,6 +1,7 @@
 import { format, isValid } from 'date-fns'
 import type { Nullable } from '../types/types'
-import { isEmpty } from '../utils/utils'
+import { isEmpty, isNil } from '../utils/utils'
+import { convertProduct, type Product } from './product'
 
 type ID = string
 
@@ -13,6 +14,11 @@ export type PriceGraphData = {
     [date: string]: GraphPoint[]
 }
 
+export type PriceGraphResponse = {
+    graph: PriceGraphData
+    product: Product
+}
+
 const convertGraphPoint = (point: any): GraphPoint => {
     return {
         price: point.price,
@@ -20,10 +26,12 @@ const convertGraphPoint = (point: any): GraphPoint => {
     }
 }
 
-export const converGraphResponse = (data: any): Nullable<PriceGraphData> => {
-    const response: PriceGraphData = {}
+export const converGraphResponse = (
+    data: any
+): Nullable<PriceGraphResponse> => {
+    const graphData: PriceGraphData = {}
 
-    for (const [key, dataPoints] of Object.entries(data)) {
+    for (const [key, dataPoints] of Object.entries(data?.graph ?? {})) {
         if (!Array.isArray(dataPoints)) {
             return null
         }
@@ -35,13 +43,20 @@ export const converGraphResponse = (data: any): Nullable<PriceGraphData> => {
 
         const formattedDate = format(date, 'dd/MM/yyyy')
         for (const dataPoint of dataPoints) {
-            if (isEmpty(response[formattedDate])) {
-                response[formattedDate] = [convertGraphPoint(dataPoint)]
+            if (isEmpty(graphData[formattedDate])) {
+                graphData[formattedDate] = [convertGraphPoint(dataPoint)]
             } else {
-                response[formattedDate].push(convertGraphPoint(dataPoint))
+                graphData[formattedDate].push(convertGraphPoint(dataPoint))
             }
         }
     }
+    const product = convertProduct(data?.product)
+    if (isNil(product)) {
+        return null
+    }
 
-    return response
+    return {
+        product,
+        graph: graphData,
+    }
 }

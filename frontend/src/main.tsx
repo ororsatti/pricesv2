@@ -4,6 +4,7 @@ import { createBrowserRouter, RouterProvider } from 'react-router'
 import { SearchPage } from './pages/SearchPage/SearchPage'
 
 import './index.less'
+import './mixins.less'
 
 const router = createBrowserRouter([
     {

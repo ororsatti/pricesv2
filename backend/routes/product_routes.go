@@ -14,6 +14,7 @@ type GraphPoint struct {
 	Price   float64 `json:"price"`
 	ChainID string  `json:"chainId"`
 }
+type TimeGraph[V any] map[int64][]V
 
 func ProductRoutes(dbQueries *repository.Queries, searcher searcher.Searcher) *http.ServeMux {
 	productRoutes := http.NewServeMux()
@@ -22,6 +23,11 @@ func ProductRoutes(dbQueries *repository.Queries, searcher searcher.Searcher) *h
 	productRoutes.HandleFunc("GET /search/", getSearchProducts(searcher))
 
 	return productRoutes
+}
+
+type PriceGraphResponse struct {
+	Graph   TimeGraph[GraphPoint] `json:"graph"`
+	Product repository.Product    `json:"product"`
 }
 
 func getPricePerChain(dbQueries *repository.Queries) http.HandlerFunc {
@@ -47,7 +53,14 @@ func getPricePerChain(dbQueries *repository.Queries) http.HandlerFunc {
 			return
 		}
 
-		graphData := make(map[int64][]GraphPoint)
+		product, err := dbQueries.GetProduct(r.Context(), id)
+		if err != nil {
+			log.Printf("Failed to fetch product for %s: %v", id, err)
+			http.Error(w, fmt.Sprintf("Failed to fetch product for %s", id), http.StatusInternalServerError)
+			return
+		}
+
+		graphData := make(TimeGraph[GraphPoint])
 
 		for _, price := range prices {
 			priceAsFloat, err := price.Price.Float64Value()
@@ -57,22 +70,27 @@ func getPricePerChain(dbQueries *repository.Queries) http.HandlerFunc {
 				return
 			}
 
-			if graph, ok := graphData[price.RawBucket.UnixMilli()]; ok {
-				graphData[price.RawBucket.UnixMilli()] = append(graph, GraphPoint{
-					Price:   priceAsFloat.Float64,
-					ChainID: price.ChainID,
-				})
-			} else {
-				graphData[price.RawBucket.UnixMilli()] = []GraphPoint{
-					{
-						Price:   priceAsFloat.Float64,
-						ChainID: price.ChainID,
-					},
-				}
-			}
+			timestamp := price.RawBucket.UnixMilli()
+			graphData[timestamp] = append(graphData[timestamp], GraphPoint{
+				Price:   priceAsFloat.Float64,
+				ChainID: price.ChainID,
+			})
+
+			// if graph, ok := graphData[timestamp]; ok {
+			// } else {
+			// 	graphData[timestamp] = []GraphPoint{
+			// 		{
+			// 			Price:   priceAsFloat.Float64,
+			// 			ChainID: price.ChainID,
+			// 		},
+			// 	}
+			// }
 		}
 
-		data, err := json.Marshal(graphData)
+		data, err := json.Marshal(PriceGraphResponse{
+			Product: product,
+			Graph:   graphData,
+		})
 		if err != nil {
 			log.Printf("Failed to parse prices for %s: %v", id, err)
 			http.Error(w, fmt.Sprintf("Failed to parse prices for %s:", id), http.StatusInternalServerError)

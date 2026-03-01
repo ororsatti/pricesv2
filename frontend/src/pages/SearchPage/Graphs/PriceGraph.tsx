@@ -4,10 +4,11 @@ import api from '../../../api/api'
 import { useEffect } from 'react'
 import { isNil, stringToColour } from '../../../utils/utils'
 import { isLoading, LoadingState } from '../../../types/LoadingState'
-import { format, subDays } from 'date-fns'
+import { subDays } from 'date-fns'
 import { CHAIN_NAMES } from './chainNames'
 import type { PriceGraphData } from '../../../api/graph'
 import type { ChartData } from 'recharts/types/state/chartDataSlice'
+import './PriceGraph.less'
 
 const NOW = new Date(Date.now())
 
@@ -32,26 +33,23 @@ export const PriceGraph = ({ productId }: PriceGraphProps) => {
     }
 
     return (
-        <div
-            style={{
-                width: 350,
-                height: 350,
-            }}
-        >
-            <span>עמק 400 גרם</span>
+        <div className="price-graph__container">
+            <span className="price-graph__title">{data.product.name}</span>
             <LineChart
-                style={{ width: '100%', aspectRatio: 1.618, maxWidth: 600 }}
+                style={{ aspectRatio: 1.618, maxWidth: 600 }}
+                width={500}
                 responsive
-                data={convertToChartData(data)}
+                data={convertToChartData(data.graph)}
             >
                 <CartesianGrid />
                 <XAxis dataKey="date" />
                 <YAxis />
-                {extractChainIds(data).map((chainId) => (
+                {extractChainIds(data.graph).map((chainId) => (
                     <Line
                         dataKey={chainId}
                         name={CHAIN_NAMES[chainId]}
                         stroke={stringToColour(chainId)}
+                        key={chainId}
                     />
                 ))}
                 <Tooltip />

@@ -3,10 +3,36 @@ import { isEmpty, isNil } from '../utils/utils'
 
 export type ID = string
 
+export type Product = {
+    id: ID
+    name: string
+    description: Nullable<string>
+    quantity: number
+    unitOfMeasure: string
+    manufactureName: Nullable<string>
+    manufactureCountry: Nullable<string>
+}
+
 export type SearchProduct = {
     id: ID
     name: string
     manufacturer: string
+}
+
+export const convertProduct = (json: any): Nullable<Product> => {
+    if (isEmpty(json?.id)) {
+        return null
+    }
+
+    return {
+        id: json.id,
+        name: json.name,
+        description: json?.description ?? null,
+        quantity: json?.quantity ?? 0,
+        unitOfMeasure: json?.unitOfMeasure ?? 'unit',
+        manufactureName: json?.manufactureName ?? null,
+        manufactureCountry: json?.manufactureCountry ?? null,
+    }
 }
 
 const convertSearchProduct = (json: any): Nullable<SearchProduct> => {

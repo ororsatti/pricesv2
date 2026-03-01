@@ -1,6 +1,5 @@
--- name: GetProducts :many
+-- name: GetProduct :one
 SELECT * FROM products p
-ORDER BY p.id
-LIMIT @limit_val
-OFFSET @offset_val;
+WHERE p.id = @product_id;
+
 
