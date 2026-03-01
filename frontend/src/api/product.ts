@@ -1,7 +1,7 @@
 import type { Nullable } from '../types/types'
 import { isEmpty, isNil } from '../utils/utils'
 
-type ID = string
+export type ID = string
 
 export type SearchProduct = {
     id: ID

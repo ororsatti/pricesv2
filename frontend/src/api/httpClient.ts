@@ -9,13 +9,11 @@ export const HttpMethod = {
 
 type HttpMethod = (typeof HttpMethod)[keyof typeof HttpMethod]
 
-const serverUrl = import.meta.env.VITE_API_URL
-
 export async function sendRequest(
     url: string,
     method: HttpMethod = HttpMethod.GET
 ): Promise<Nullable<any>> {
-    const reqUrl = new URL(url, serverUrl)
+    const reqUrl = new URL(url, import.meta.env.VITE_API_URL)
     const res = await fetch(reqUrl, { method })
 
     return res.json()

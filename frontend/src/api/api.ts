@@ -8,7 +8,7 @@ export default {
         async getSearchProducts(query: string, page: number) {
             try {
                 const response = await sendRequest(
-                    `search?query=${query}&page=${page}`
+                    `products/search/?query=${query}&page=${page}`
                 )
 
                 return convertSearchProductsResponse(response)
@@ -24,7 +24,7 @@ export default {
             endDate: Date
         ) {
             const response = await sendRequest(
-                `product/${productId}/pricePerChain?startDate=${startDate.getTime()}&endDate=${endDate.getTime()}`
+                `products/graphs/price/${productId}/?startDate=${startDate.getTime()}&endDate=${endDate.getTime()}`
             )
 
             console.log(response)

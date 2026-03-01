@@ -6,13 +6,17 @@ import { isNil, stringToColour } from '../../../utils/utils'
 import { isLoading, LoadingState } from '../../../types/LoadingState'
 import { format, subDays } from 'date-fns'
 import { CHAIN_NAMES } from './chainNames'
+import type { PriceGraphData } from '../../../api/graph'
+import type { ChartData } from 'recharts/types/state/chartDataSlice'
 
 const NOW = new Date(Date.now())
 
-type AvgPriceGraphProps = {
+type PricePoint = { date: string } & { [key: string]: any }
+
+type PriceGraphProps = {
     productId: string
 }
-export const AvgPriceGraph = ({ productId }: AvgPriceGraphProps) => {
+export const PriceGraph = ({ productId }: PriceGraphProps) => {
     const { execute, data, loadingState } = useAsyncAction(
         api.products.getAvgPricePerChainGraph
     )
@@ -27,38 +31,23 @@ export const AvgPriceGraph = ({ productId }: AvgPriceGraphProps) => {
         return 'loading...'
     }
 
-    const graphData = Object.entries(data).map(([timestamp, value]) => {
-        return {
-            date: format(parseInt(timestamp), 'dd/MM/yyyy'),
-            ...value.reduce(
-                (acc, point) => {
-                    acc[point.chainId] = point.price
-                    return acc
-                },
-                {} as Record<string, number>
-            ),
-        }
-    })
-
-    const chainIds = Object.values(data)[0].map((point) => point.chainId)
-
     return (
         <div
             style={{
-                width: 450,
-                height: 450,
+                width: 350,
+                height: 350,
             }}
         >
             <span>עמק 400 גרם</span>
             <LineChart
                 style={{ width: '100%', aspectRatio: 1.618, maxWidth: 600 }}
                 responsive
-                data={graphData}
+                data={convertToChartData(data)}
             >
                 <CartesianGrid />
                 <XAxis dataKey="date" />
                 <YAxis />
-                {chainIds.map((chainId) => (
+                {extractChainIds(data).map((chainId) => (
                     <Line
                         dataKey={chainId}
                         name={CHAIN_NAMES[chainId]}
@@ -69,4 +58,19 @@ export const AvgPriceGraph = ({ productId }: AvgPriceGraphProps) => {
             </LineChart>
         </div>
     )
+}
+
+const convertToChartData = (data: PriceGraphData): ChartData => {
+    return Object.entries(data).map(([date, chainsData]) => {
+        const point: PricePoint = { date }
+        for (const chainData of chainsData) {
+            point[chainData.chainId] = chainData.price
+        }
+
+        return point
+    })
+}
+
+const extractChainIds = (data: PriceGraphData): string[] => {
+    return Object.values(data)[0].map((point) => point.chainId)
 }

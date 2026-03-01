@@ -1,4 +1,4 @@
-import type { PriceGraph } from './graph'
+import type { PriceGraphData } from './graph'
 import type { SearchProduct } from './product'
 
 export type Api = {
@@ -8,6 +8,6 @@ export type Api = {
             productId: string,
             startDate: Date,
             endDate: Date
-        ): Promise<PriceGraph>
+        ): Promise<PriceGraphData>
     }
 }
