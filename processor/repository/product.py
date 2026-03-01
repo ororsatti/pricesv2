@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from itertools import product
 from psycopg import Connection
 from psycopg.rows import TupleRow
 from price_item import PriceItem
@@ -35,6 +36,14 @@ def insert_product_many(conn: Connection, items: list[PriceItem]):
                 )
                 for item_price in items
             ],
+        )
+
+
+def update_product_description_many(conn: Connection, products: list[Product]):
+    with conn.cursor() as cursor:
+        cursor.executemany(
+            "update products p set p.description=%s where p.id=%s",
+            [(p.description, p.id) for p in products],
         )
 
 

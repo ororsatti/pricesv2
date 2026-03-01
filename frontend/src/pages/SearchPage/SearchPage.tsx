@@ -6,6 +6,7 @@ import { SearchInput } from './SearchInput/SearchInput'
 
 import './SearchPage.less'
 import { isLoading } from '../../types/LoadingState'
+import { AvgPriceGraph } from './Graphs/AvgPriceProductGraph'
 
 export const SearchPage = () => {
     const [searchTerm, setSearchTerm] = useState('')
@@ -46,6 +47,11 @@ export const SearchPage = () => {
                 />
                 <button type="submit">Search</button>
             </form>
+            <div className="search-page__graphs-container">
+                <AvgPriceGraph productId="7290116931739" />
+                <AvgPriceGraph productId="7290000056760" />
+                <AvgPriceGraph productId="5010327325323" />
+            </div>
         </div>
     )
 }

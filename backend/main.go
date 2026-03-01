@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 )
 
@@ -63,6 +63,17 @@ func parseIntQueryParam(r *http.Request, paramName string, defaultValue int) int
 	return val
 }
 
+func parseInt64QueryParam(r *http.Request, paramName string, defaultValue int64) int64 {
+	if len(r.URL.Query()[paramName]) == 0 {
+		return defaultValue
+	}
+	val, err := strconv.ParseInt(r.URL.Query()[paramName][0], 10, 64)
+	if err != nil {
+		return defaultValue
+	}
+
+	return val
+}
 func parseStringQueryParam(r *http.Request, paramName string, defaultValue string) string {
 	if len(r.URL.Query()[paramName]) == 0 {
 		return defaultValue
@@ -71,10 +82,47 @@ func parseStringQueryParam(r *http.Request, paramName string, defaultValue strin
 	return r.URL.Query()[paramName][0]
 }
 
+func Config() *pgxpool.Config {
+	const defaultMaxConns = 10
+	const defaultMinConns = 0
+	const defaultMaxConnLifetime = time.Hour * 1
+	const defaultMaxConnIdleTime = time.Minute * 30
+	const defaultHealthCheckPeriod = time.Minute
+	const defaultConnectTimeout = time.Second * 5
+
+	dbConfig, err := pgxpool.ParseConfig(makeConnString())
+	if err != nil {
+		log.Fatal("Failed to create a config, error", err)
+	}
+
+	dbConfig.MaxConns = defaultMaxConns
+	dbConfig.MinConns = defaultMinConns
+	dbConfig.MaxConnLifetime = defaultMaxConnLifetime
+	dbConfig.MaxConnIdleTime = defaultMaxConnIdleTime
+	dbConfig.HealthCheckPeriod = defaultHealthCheckPeriod
+	dbConfig.ConnConfig.ConnectTimeout = defaultConnectTimeout
+
+	// dbConfig.BeforeAcquire = func(ctx context.Context, c *pgx.Conn) bool {
+	// 	log.Println("Before acquiring the connection pool to the database!!")
+	// 	return true
+	// }
+	//
+	// dbConfig.AfterRelease = func(c *pgx.Conn) bool {
+	// 	log.Println("After releasing the connection pool to the database!!")
+	// 	return true
+	// }
+	//
+	// dbConfig.BeforeClose = func(c *pgx.Conn) {
+	// 	log.Println("Closed the connection pool to the database!!")
+	// }
+
+	return dbConfig
+}
+
 func main() {
 	godotenv.Load("../.env")
 
-	connection, err := pgx.Connect(context.TODO(), makeConnString())
+	connection, err := pgxpool.NewWithConfig(context.Background(), Config())
 	if err != nil {
 		log.Fatalf("Failed to connect to db: ", err)
 	}
@@ -98,6 +146,61 @@ func main() {
 		}
 
 		data, err := json.Marshal(prices)
+		if err != nil {
+			log.Printf("Failed to parse prices for %s: %v", id, err)
+			http.Error(w, fmt.Sprintf("Failed to parse prices for %s:", id), http.StatusInternalServerError)
+			return
+		}
+
+		w.Write(data)
+	})
+
+	routes.HandleFunc("GET /api/v1/product/{id}/pricePerChain", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		startDateTimestamp := parseInt64QueryParam(r, "startDate", time.Now().AddDate(0, 0, -7).UnixMilli())
+		endDateTimestamp := parseInt64QueryParam(r, "endDate", time.Now().UnixMilli())
+
+		prices, err := queries.GetAvgProductPriceByChain(r.Context(), repository.GetAvgProductPriceByChainParams{
+			ProductID: id,
+			StartDate: time.UnixMilli(startDateTimestamp),
+			EndDate:   time.UnixMilli(endDateTimestamp),
+		})
+		if err != nil {
+			log.Printf("Failed to get prices for %s: %v", id, err)
+			http.Error(w, fmt.Sprintf("Failed to get prices for %s:", id), http.StatusInternalServerError)
+			return
+		}
+
+		type graphPoint struct {
+			Price   float64 `json:"price"`
+			ChainID string  `json:"chainId"`
+		}
+		graphData := make(map[int64][]graphPoint)
+
+		for _, price := range prices {
+			priceAsFloat, err := price.Price.Float64Value()
+			if err != nil {
+				log.Printf("Failed to parse prices for %s: %v", id, err)
+				http.Error(w, fmt.Sprintf("Failed to parse prices for %s:", id), http.StatusInternalServerError)
+				return
+			}
+
+			if graph, ok := graphData[price.RawBucket.UnixMilli()]; ok {
+				graphData[price.RawBucket.UnixMilli()] = append(graph, graphPoint{
+					Price:   priceAsFloat.Float64,
+					ChainID: price.ChainID,
+				})
+			} else {
+				graphData[price.RawBucket.UnixMilli()] = []graphPoint{
+					{
+						Price:   priceAsFloat.Float64,
+						ChainID: price.ChainID,
+					},
+				}
+			}
+		}
+
+		data, err := json.Marshal(graphData)
 		if err != nil {
 			log.Printf("Failed to parse prices for %s: %v", id, err)
 			http.Error(w, fmt.Sprintf("Failed to parse prices for %s:", id), http.StatusInternalServerError)

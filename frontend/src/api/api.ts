@@ -1,4 +1,5 @@
 import type { Api } from './api.type'
+import { converGraphResponse } from './graph'
 import { sendRequest } from './httpClient'
 import { convertSearchProductsResponse } from './product'
 
@@ -15,6 +16,20 @@ export default {
                 console.error(e)
                 return null
             }
+        },
+
+        async getAvgPricePerChainGraph(
+            productId: string,
+            startDate: Date,
+            endDate: Date
+        ) {
+            const response = await sendRequest(
+                `product/${productId}/pricePerChain?startDate=${startDate.getTime()}&endDate=${endDate.getTime()}`
+            )
+
+            console.log(response)
+
+            return converGraphResponse(response)
         },
     },
 } as Api
